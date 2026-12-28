@@ -16,7 +16,7 @@
     "@xterm/xterm": "^6.0.0",
     "hash-wasm": "^4.12.0",
     "node-pty": "^1.1.0",
-    "ssh2": "1.17.0"
+    "ssh2": "2.0.0"
   },
   "devDependencies": {
     "electron": "^45.2.1",
