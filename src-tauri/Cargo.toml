@@ -30,7 +30,7 @@ rfd = "0.18"
 arboard = "3"
 base64 = "0.22"
 getrandom = "0.3"
-aes-gcm = "0.10"
+aes-gcm = "0.11"
 sha2 = "0.10"
 uuid = { version = "1", features = ["v4"] }
 
