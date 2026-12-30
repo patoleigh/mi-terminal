@@ -1,8 +1,13 @@
-# Mi Terminal
+# Mi Terminal (versión Rust)
 
 Cliente SSH para Windows, liviano y enfocado en administrar servidores Linux (pensado para
 instancias EC2 con Ubuntu). Reúne en una sola ventana lo que normalmente se hace con
 MobaXterm, PuTTY y WinSCP.
+
+Es la misma app que la versión en Electron, reescrita con un núcleo en **Rust** sobre
+[Tauri](https://tauri.app/). La interfaz y las funciones son las mismas, y usa los mismos
+datos: al instalarla encima, las sesiones, huellas, preferencias y el token de los agentes
+siguen funcionando sin cambios.
 
 ## Funciones
 
@@ -14,8 +19,9 @@ MobaXterm, PuTTY y WinSCP.
 - **Agentes de IA (MCP).** Claude Code, Cursor, Codex u otro cliente MCP pueden usar la app:
   abrir sesiones, ejecutar comandos, leer la salida y manejar archivos. Solo en las sesiones
   que marques y con tu aprobación en cada acción. Ver [Agentes de IA](#agentes-de-ia-mcp).
-- **Gestor de sesiones.** Agrupadas por carpeta y con búsqueda. Autenticación por contraseña,
-  clave privada (OpenSSH o **PuTTY `.ppk` v2 y v3**) o agente SSH.
+- **Gestor de sesiones.** Agrupadas por carpeta y con búsqueda. Autenticación por contraseña
+  (también *keyboard-interactive*), clave privada (OpenSSH o **PuTTY `.ppk` v2 y v3**) o
+  agente SSH (Pageant/OpenSSH de Windows).
 - **Explorador SFTP.** Navegar, subir (botón o arrastrando archivos), descargar, renombrar,
   crear carpetas y borrar.
   - **Modo sudo:** opera como administrador para escribir en carpetas de `root` o `www-data`.
@@ -33,46 +39,59 @@ MobaXterm, PuTTY y WinSCP.
 
 | Pieza | Versión | Uso |
 |---|---|---|
-| [Electron](https://www.electronjs.org/) | 45 | App de escritorio: Chromium para la ventana y Node.js 24 para red, archivos y cifrado. |
-| [ssh2](https://github.com/mscdex/ssh2) | 1.17.0 (fija) | Conexión SSH, autenticación, terminal, SFTP, túneles y canal de estadísticas. JavaScript puro, sin depender de OpenSSH ni PuTTY. |
-| [xterm.js](https://xtermjs.org/) | 6 | El terminal en pantalla (el mismo de VS Code), con los complementos `fit` (ajuste de tamaño) y `webgl` (dibujo por tarjeta gráfica). |
-| [node-pty](https://github.com/microsoft/node-pty) | 1.1 | Consolas locales (PowerShell, CMD, WSL) mediante ConPTY de Windows. Es la misma pieza que usa VS Code. |
-| [hash-wasm](https://github.com/Daninet/hash-wasm) | 4.12 | Argon2 en WebAssembly, necesario para abrir claves PuTTY v3. |
-| HTML, CSS y JavaScript | — | Interfaz sin frameworks. |
-| [electron-builder](https://www.electron.build/) + NSIS | 26 | Genera el instalador `.exe` para Windows. |
+| [Rust](https://www.rust-lang.org/) | 1.101 estable | Todo el núcleo: sesiones, SSH, SFTP, túneles, cifrado, consolas y servidor MCP. |
+| [Tauri](https://tauri.app/) | 2 | App de escritorio. La ventana usa WebView2 (el motor de Edge que ya trae Windows), así que no incluye un navegador propio. |
+| [russh](https://github.com/Eugeny/russh) + [russh-sftp](https://github.com/AspectUnk/russh-sftp) | 0.67 / 4 | Conexión SSH, autenticación, terminal, SFTP, túneles y canal de estadísticas. Rust puro, sin depender de OpenSSH ni PuTTY. Criptografía con `ring`. |
+| [ssh-key](https://github.com/RustCrypto/SSH) | (vía russh) | Lee claves OpenSSH y PuTTY `.ppk` v2/v3 (con Argon2). |
+| [portable-pty](https://github.com/wezterm/wezterm/tree/main/pty) | 0.9 | Consolas locales mediante ConPTY de Windows (de WezTerm). |
+| [axum](https://github.com/tokio-rs/axum) + [tokio](https://tokio.rs/) | 0.8 / 1 | Servidor MCP local y todo el trabajo en segundo plano. |
+| [xterm.js](https://xtermjs.org/) | 6 | El terminal en pantalla (el mismo de VS Code), con los complementos `fit` y `webgl`. |
+| HTML, CSS y JavaScript | — | Interfaz sin frameworks (la misma de la versión Electron). |
+| Tauri bundler + NSIS | 2 | Genera el instalador `.exe` para Windows. |
 
-`ssh2` está fijado a una versión exacta porque el modo sudo de SFTP usa un detalle interno
-de esa librería. Antes de actualizarla, prueba el modo sudo.
+Avisos nativos de Windows (*TaskDialog*), cifrado DPAPI y apertura de archivos usan la API
+de Windows directamente (crate `windows`).
 
 ## Estructura
 
 ```
-src/
-  main.js              Proceso principal: sesiones, SSH, SFTP, túneles, edición remota y seguridad
-  preload.js           Puente entre la interfaz y el proceso principal (lo único que la interfaz puede usar)
-  mcp.js               Servidor MCP local (HTTP en 127.0.0.1, con token)
-  agent.js             Herramientas que usan los agentes y aprobación de cada acción
-  local.js             Consolas locales: detecta las instaladas y las abre con node-pty
-  ppk.js               Lector de claves PuTTY v2/v3 → formato OpenSSH, solo en memoria
-  stats.js             Estadísticas del servidor (lee /proc, df y who por un canal SSH aparte)
-  renderer/
-    index.html         Estructura de la ventana
-    renderer.js        Interfaz: pestañas, árbol de sesiones, panel SFTP, barra de estadísticas
-    styles.css         Estilos (tema oscuro)
-build/icon.png         Icono de la app
+src-tauri/
+  src/
+    lib.rs             Arranque, ventana, comandos que usa la interfaz y ajustes MCP
+    store.rs           Sesiones, preferencias y carpeta de datos (%APPDATA%\mi-terminal)
+    crypto.rs          Cifrado de secretos (DPAPI + AES-256-GCM, compatible con la versión Electron)
+    ssh.rs             Conexión SSH, autenticación, huellas de servidores y túneles
+    sftp.rs            SFTP, modo sudo y edición remota
+    stats.rs           Estadísticas del servidor (lee /proc, df y who por un canal SSH aparte)
+    local.rs           Consolas locales: detecta las instaladas y las abre con ConPTY
+    mcp.rs             Servidor MCP local (HTTP en 127.0.0.1, con token)
+    agent.rs           Herramientas que usan los agentes y aprobación de cada acción
+    dialogs.rs         Avisos nativos de Windows
+  capabilities/        Permisos de la ventana (solo eventos; nada más del sistema)
+  tauri.conf.json      Configuración de la app y del instalador
+  icons/               Iconos
+ui/
+  index.html           Estructura de la ventana
+  bridge.js            Puente entre la interfaz y el núcleo en Rust (lo único que la interfaz puede usar)
+  renderer.js          Interfaz: pestañas, árbol de sesiones, panel SFTP, barra de estadísticas
+  styles.css           Estilos (tema oscuro)
+  vendor/              xterm.js y sus complementos
 ```
 
 ## Desarrollo
 
-Requiere [Node.js](https://nodejs.org/) 20 o superior.
+Requiere:
+
+- [Rust](https://rustup.rs/) (estable).
+- **Visual Studio Build Tools** con *Desarrollo para el escritorio con C++*.
+- [Node.js](https://nodejs.org/) 20 o superior (solo para la herramienta de Tauri).
 
 ```bash
 npm install
-npm start
+npm run dev
 ```
 
-Si `npm start` dice que falta el ejecutable de Electron, ejecuta una vez
-`node node_modules/electron/install.js`.
+La primera compilación tarda varios minutos; las siguientes son rápidas.
 
 ## Generar el instalador
 
@@ -80,13 +99,18 @@ Si `npm start` dice que falta el ejecutable de Electron, ejecuta una vez
 npm run dist
 ```
 
-Crea `dist\Mi Terminal Setup <versión>.exe`. Instala solo para el usuario actual (sin
-permisos de administrador) y crea accesos directos en el escritorio y el menú Inicio.
-Para una versión nueva, sube `version` en `package.json`, vuelve a generar e instala
-encima: las sesiones se conservan.
+Crea `src-tauri\target\release\bundle\nsis\Mi Terminal_<versión>_x64-setup.exe`. Instala
+solo para el usuario actual (sin permisos de administrador) y crea accesos directos en el
+menú Inicio. Para una versión nueva, sube `version` en `src-tauri\tauri.conf.json` y
+`src-tauri\Cargo.toml`, vuelve a generar e instala encima: las sesiones se conservan.
 
 El instalador no tiene firma digital, así que Windows mostrará "Windows protegió su PC".
 Hay que pulsar **Más información → Ejecutar de todas formas**.
+
+**Pasar desde la versión Electron:** cierra la versión anterior antes de abrir esta. Las dos
+usan la misma carpeta de datos y el mismo puerto MCP, así que no deben estar abiertas a la
+vez. Puedes desinstalar la anterior desde *Configuración → Aplicaciones*; la carpeta de
+datos no se borra.
 
 ## Agentes de IA (MCP)
 
@@ -103,15 +127,8 @@ agente de IA trabaje en tus servidores a través de la app. Viene **apagado**.
    - **Cursor:** pégala en `.cursor\mcp.json` de tu carpeta de usuario.
    - **Codex:** pégala al final de `.codex\config.toml` de tu carpeta de usuario.
 
-La app debe estar abierta para que el agente pueda conectarse.
-
-**Agentes validados**
-
-| Agente | Estado |
-|---|---|
-| Codex | Probado: conexión, herramientas y aprobaciones funcionan. |
-| Claude Code | Probado: conexión, herramientas y aprobaciones funcionan. |
-| Cursor | **Falta validarlo.** La configuración sigue su formato documentado, pero no se ha probado con el programa real. |
+La app debe estar abierta para que el agente pueda conectarse. Si venías de la versión
+Electron, la configuración que ya tenías en tus agentes sigue sirviendo.
 
 **Qué puede hacer un agente**
 
@@ -139,17 +156,15 @@ una etiqueta **MCP** y un clic en ella quita el permiso.
 
 Si el agente contesta al instante (en menos de 1,5 segundos), nadie alcanzó a leer la
 pregunta: el agente respondió solo. Eso **nunca cuenta como aprobación**, ni siquiera si
-la respuesta fue "aceptar", y Mi Terminal muestra su propio aviso. Pasa con agentes
-configurados para no pedir confirmaciones (por ejemplo Codex en modo de acceso total).
-Para dar permiso completo a una pestaña desde la app: clic derecho sobre la pestaña →
-**Agentes (MCP): permitir todo en esta pestaña**. Cada aprobación queda anotada en
-`agent-log.jsonl` con quién respondió y en cuánto tiempo.
+la respuesta fue "aceptar", y Mi Terminal muestra su propio aviso. Para dar permiso
+completo a una pestaña desde la app: clic derecho sobre la pestaña → **Agentes (MCP):
+permitir todo en esta pestaña**. Cada aprobación queda anotada en `agent-log.jsonl`.
 
 **Límites de seguridad**
 
 - El servidor escucha solo en `127.0.0.1` (no es accesible desde la red) y exige un token
-  de 256 bits. Rechaza peticiones de páginas web (cabecera `Origin`) y de nombres de host
-  ajenos, para que un sitio abierto en el navegador no pueda usarlo.
+  de 256 bits, comparado en tiempo constante. Rechaza peticiones de páginas web (cabecera
+  `Origin`) y de nombres de host ajenos.
 - El agente nunca recibe contraseñas, frases de paso ni claves, y no puede indicarlas: si
   hacen falta, la app te las pide a ti.
 - Las consolas locales quedan fuera salvo que actives *Permitir también consolas locales*.
@@ -164,13 +179,14 @@ token como una contraseña: si se filtra, usa **Generar token nuevo**.
 
 ## Dónde se guardan los datos
 
-Fuera del proyecto, en `%APPDATA%\mi-terminal\`:
+Fuera del proyecto, en `%APPDATA%\mi-terminal\` (la misma carpeta de la versión Electron):
 
 | Archivo | Contenido |
 |---|---|
-| `sessions.json` | Sesiones. Las contraseñas y frases de paso van cifradas con DPAPI de Windows: solo tu usuario, en tu equipo, puede descifrarlas. |
+| `sessions.json` | Sesiones. Las contraseñas y frases de paso van cifradas (AES-256-GCM con una clave protegida por DPAPI de Windows): solo tu usuario, en tu equipo, puede descifrarlas. |
+| `Local State` | La clave de cifrado anterior, protegida con DPAPI. |
 | `known_hosts.json` | Huellas de los servidores en los que confiaste. Si una cambia, la conexión se bloquea. |
-| `settings.json` | Preferencias: editor elegido y acceso de agentes (el token va cifrado con DPAPI). |
+| `settings.json` | Preferencias: editor elegido y acceso de agentes (el token va cifrado). |
 | `agent-log.jsonl` | Registro de cada acción pedida por un agente: fecha, herramienta, datos y resultado. |
 
 Las copias temporales de la edición remota se guardan en `%TEMP%\mi-terminal-edit\` y se
@@ -178,11 +194,13 @@ borran al cerrar la pestaña o la app.
 
 ## Seguridad
 
-- **Ventana aislada:** `contextIsolation`, `sandbox` y política de contenido estricta. La
-  interfaz no accede al sistema; solo usa las funciones que expone `preload.js`, y el
-  proceso principal verifica que cada llamada venga de la ventana de la app.
+- **Núcleo en Rust:** el código que habla con la red y maneja secretos no tiene errores de
+  memoria del tipo desbordamiento de búfer o uso después de liberar.
+- **Ventana aislada:** la interfaz solo puede llamar a los comandos de la app (no tiene
+  acceso a archivos, procesos ni red), con política de contenido estricta. No puede navegar
+  a otras páginas ni abrir ventanas nuevas.
 - **Los secretos nunca llegan a la interfaz:** contraseñas y frases de paso se descifran
-  solo en el proceso principal, al conectar.
+  solo en el núcleo, al conectar.
 - **Verificación de servidores:** la primera conexión muestra la huella SHA-256. Las
   siguientes se comparan y, si cambia, la conexión se detiene. Si sabes que el servidor se
   reinstaló, el mismo aviso permite aceptar la huella nueva (con doble confirmación), o
@@ -192,14 +210,14 @@ borran al cerrar la pestaña o la app.
   texto, nunca como HTML. Con el programa predeterminado de Windows no se abren tipos
   ejecutables (`.bat`, `.exe`, `.js`, `.lnk`…), para que un servidor comprometido no
   pueda ejecutar nada en tu PC.
-- **Ejecutable reforzado:** Electron Fuses desactivan `RunAsNode` y la depuración por línea
-  de comandos, y se valida la integridad del paquete. La versión instalada no se abre con
-  `--remote-debugging-port`.
+- **Ejecutable reforzado:** la versión instalada no trae herramientas de desarrollo, no
+  acepta depuración remota y no tiene los modos de prueba (solo existen al compilar en
+  desarrollo).
 - **Consolas locales acotadas:** la interfaz solo puede elegir una consola de la lista que
-  arma el proceso principal (PowerShell, CMD, Git Bash, WSL); no puede pedir que se
-  ejecute un programa o comando cualquiera.
+  arma el núcleo (PowerShell, CMD, Git Bash, WSL); no puede pedir que se ejecute un
+  programa o comando cualquiera.
 - **Agentes con permiso explícito:** el acceso por MCP viene apagado, solo alcanza a las
-  sesiones marcadas y cada acción se aprueba en la app (ver [Agentes de IA](#agentes-de-ia-mcp)).
+  sesiones marcadas y cada acción se aprueba (ver [Agentes de IA](#agentes-de-ia-mcp)).
 - **Túneles solo locales:** escuchan en `127.0.0.1`, no en la red.
 
 Precauciones de uso:
@@ -208,9 +226,7 @@ Precauciones de uso:
 - Si un programa malicioso corre con tu usuario de Windows, puede descifrar las
   contraseñas guardadas, igual que con cualquier otro cliente SSH. Si prefieres no
   guardarlas, deja el campo vacío y la app las pedirá al conectar.
-- No hay actualizaciones automáticas: mantén la app al día generando versiones nuevas.
-  Electron recibe parches de seguridad con frecuencia.
-  **Dependabot** (`.github/dependabot.yml`) revisa las dependencias cada lunes y abre
-  propuestas de actualización. Antes de aceptar una, prueba la app con `npm start`.
+- No hay actualizaciones automáticas: mantén la app al día generando versiones nuevas
+  (`cargo update` y `npm update`, luego prueba y vuelve a generar el instalador).
 - **Nunca** pongas claves ni archivos de sesiones dentro de esta carpeta. El `.gitignore`
   los excluye, pero lo más seguro es tenerlos fuera.

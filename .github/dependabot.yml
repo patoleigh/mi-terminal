@@ -3,8 +3,9 @@
 # Las alertas de seguridad llegan aparte, apenas se publica una vulnerabilidad.
 version: 2
 updates:
-  - package-ecosystem: "npm"
-    directory: "/"
+  # Crates de Rust (la app misma).
+  - package-ecosystem: "cargo"
+    directory: "/src-tauri"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -14,13 +15,21 @@ updates:
     commit-message:
       prefix: "deps"
     groups:
-      # Terminal en pantalla: se actualizan juntas porque dependen entre sí.
-      xterm:
+      # Tauri y sus plugins se actualizan juntos.
+      tauri:
         patterns:
-          - "@xterm/*"
-      # Herramienta para generar el instalador (no va dentro de la app).
-      instalador:
-        patterns:
-          - "electron-builder"
-    # Electron, ssh2 y hash-wasm quedan en propuestas separadas: cada una debe
-    # probarse por su cuenta. Al actualizar ssh2, prueba el modo sudo del SFTP.
+          - "tauri*"
+    # russh y russh-sftp quedan en propuestas separadas: al actualizarlas,
+    # prueba la conexión, las llaves .ppk y el modo sudo del SFTP.
+
+  # Herramienta para compilar e instalar (no va dentro de la app).
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "America/Santiago"
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "deps"

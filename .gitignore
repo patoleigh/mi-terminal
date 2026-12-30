@@ -1,6 +1,8 @@
-# Dependencias e instaladores generados
+# Dependencias, compilación e instaladores generados
 node_modules/
 dist/
+src-tauri/target/
+src-tauri/gen/
 
 # Claves y certificados: nunca al repositorio
 *.ppk
@@ -17,6 +19,9 @@ id_dsa*
 sessions*.json
 known_hosts*.json
 settings.json
+agent-log*
+mcp-token*
+Local State
 
 # Variables de entorno y registros
 .env
