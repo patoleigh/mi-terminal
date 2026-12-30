@@ -1,63 +1,13 @@
 {
-  "name": "mi-terminal",
-  "productName": "Mi Terminal",
-  "version": "0.5.1",
+  "name": "mi-terminal-rs",
   "private": true,
-  "description": "Cliente SSH personal con pestañas, gestor de sesiones, SFTP y túneles",
-  "author": "Pato Leigh",
-  "main": "src/main.js",
+  "version": "0.6.0",
   "scripts": {
-    "start": "electron .",
-    "dist": "electron-builder --win nsis"
-  },
-  "dependencies": {
-    "@xterm/addon-fit": "^0.11.0",
-    "@xterm/addon-webgl": "^0.19.0",
-    "@xterm/xterm": "^6.0.0",
-    "hash-wasm": "^4.12.0",
-    "node-pty": "^1.1.0",
-    "ssh2": "1.17.0"
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "dist": "tauri build"
   },
   "devDependencies": {
-    "electron": "^45.2.1",
-    "electron-builder": "^26.18.0"
-  },
-  "build": {
-    "appId": "cl.masconsultores.miterminal",
-    "productName": "Mi Terminal",
-    "directories": {
-      "output": "dist",
-      "buildResources": "build"
-    },
-    "npmRebuild": false,
-    "asarUnpack": [
-      "node_modules/node-pty/**"
-    ],
-    "files": [
-      "src/**/*",
-      "build/icon.png",
-      "package.json"
-    ],
-    "win": {
-      "target": "nsis",
-      "icon": "build/icon.png"
-    },
-    "electronFuses": {
-      "runAsNode": false,
-      "enableNodeOptionsEnvironmentVariable": false,
-      "enableNodeCliInspectArguments": false,
-      "enableCookieEncryption": true,
-      "enableEmbeddedAsarIntegrityValidation": true,
-      "onlyLoadAppFromAsar": true
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "Mi Terminal",
-      "deleteAppDataOnUninstall": false
-    }
+    "@tauri-apps/cli": "^2"
   }
 }

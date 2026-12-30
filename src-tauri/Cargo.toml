@@ -1,0 +1,49 @@
+[package]
+name = "mi-terminal"
+version = "0.6.0"
+description = "Cliente SSH personal con pestañas, gestor de sesiones, SFTP, túneles y consolas locales"
+authors = ["Pato Leigh"]
+edition = "2021"
+
+[lib]
+name = "mi_terminal_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["full"] }
+futures = "0.3"
+anyhow = "1"
+bytes = "1"
+# SSH sin aws-lc (que exige NASM): ring para la criptografía. Sin SHA-1 (hmac-sha1, ssh-rsa con SHA-1).
+russh = { version = "0.67.1", default-features = false, features = ["ring", "flate2", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "key-ecdsa", "key-rsa", "key-encryption"] }
+russh-sftp = "4.0.0"
+portable-pty = "0.9.0"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+rfd = "0.18"
+arboard = "3"
+base64 = "0.22"
+getrandom = "0.3"
+aes-gcm = "0.10"
+sha2 = "0.10"
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_UI_Controls", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_System_Threading"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+# En desarrollo, las librerías se compilan optimizadas: Argon2 (claves PuTTY v3) sería lentísimo sin esto.
+[profile.dev.package."*"]
+opt-level = 3
